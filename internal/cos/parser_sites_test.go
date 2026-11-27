@@ -35,6 +35,9 @@ func TestParseCossanCards(t *testing.T) {
   <p class="event-banner-title">COSSAN at テスト　2026年12/12(土)</p>
   <div class="event-banner-meta"><span>2026年12月12日 11:00</span></div>
 </a>
+<a href="/tokyo-cosplay-collection/" class="event-banner">
+  <p class="event-banner-title">TokyoCosplayCollection in COSSAN</p>
+</a>
 </body></html>`
 
 	now := time.Date(2026, 11, 27, 0, 0, 0, 0, jst)

@@ -58,7 +58,8 @@ var parserPresets = map[string]ParserConfig{
 	// COSSAN：首页活动卡片本身就是一个 <a class="event-banner">，
 	// 标题 / 日期都在卡片内，直接按选择器取即可。
 	"cossan": {
-		ItemSelector: "a.event-banner",
+		// 只取带日期行的活动卡，排除首页上无日期的 TCC 宣传 banner。
+		ItemSelector: "a.event-banner:has(.event-banner-meta span)",
 		Title:        FieldSpec{Selector: ".event-banner-title"},
 		Date:         FieldSpec{Selector: ".event-banner-meta"},
 		Link:         FieldSpec{Attr: "href"},
