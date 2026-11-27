@@ -15,6 +15,7 @@ const (
 	StatusPublished     = "published"
 	StatusPendingReview = "pending_review"
 	StatusRejected      = "rejected"
+	StatusHidden        = "hidden"
 
 	RunSuccess = "success"
 	RunFailed  = "failed"
@@ -40,24 +41,26 @@ type Source struct {
 
 // Event 对外展示的活动。日期 / 时间为 Asia/Tokyo 本地值，格式 YYYY-MM-DD / HH:MM。
 type Event struct {
-	ID         int64     `json:"id"`
-	DedupKey   string    `json:"dedup_key"`
-	Title      string    `json:"title"`
-	StartDate  string    `json:"start_date"`
-	EndDate    string    `json:"end_date"`
-	StartTime  string    `json:"start_time,omitempty"`
-	EndTime    string    `json:"end_time,omitempty"`
-	IsAllDay   bool      `json:"is_all_day"`
-	Timezone   string    `json:"timezone"`
-	Region     string    `json:"region,omitempty"`
-	Prefecture string    `json:"prefecture,omitempty"`
-	Venue      string    `json:"venue,omitempty"`
-	SourceURL  string    `json:"source_url,omitempty"`
-	OriginType string    `json:"origin_type"`
-	SourceID   *int64    `json:"source_id,omitempty"`
-	Status     string    `json:"status"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	ID         int64  `json:"id"`
+	DedupKey   string `json:"dedup_key"`
+	Title      string `json:"title"`
+	StartDate  string `json:"start_date"`
+	EndDate    string `json:"end_date"`
+	StartTime  string `json:"start_time,omitempty"`
+	EndTime    string `json:"end_time,omitempty"`
+	IsAllDay   bool   `json:"is_all_day"`
+	Timezone   string `json:"timezone"`
+	Region     string `json:"region,omitempty"`
+	Prefecture string `json:"prefecture,omitempty"`
+	Venue      string `json:"venue,omitempty"`
+	SourceURL  string `json:"source_url,omitempty"`
+	OriginType string `json:"origin_type"`
+	SourceID   *int64 `json:"source_id,omitempty"`
+	// ManualOverride 表示管理员手动改过这条活动；抓取任务不会覆盖它。
+	ManualOverride bool      `json:"manual_override"`
+	Status         string    `json:"status"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
 }
 
 // ParsedEvent 是解析器产出的、尚未入库的活动。

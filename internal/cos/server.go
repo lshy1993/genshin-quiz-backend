@@ -53,7 +53,7 @@ func (s *Server) Handler() http.Handler {
 	// 网关不处理 CORS。接口只用 Bearer token、不依赖 Cookie，与 quiz 业务接口一致对任意来源开放。
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins: []string{"*"},
-		AllowedMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowedMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowedHeaders: []string{"Accept", "Authorization", "Content-Type", "If-None-Match"},
 		ExposedHeaders: []string{"ETag"},
 		MaxAge:         300,
@@ -79,6 +79,8 @@ func (s *Server) Handler() http.Handler {
 		r.Delete("/api/admin/sources/{id}", s.handleDeleteSource)
 		// 抓取最长可能持续一分多钟，不套用普通请求超时
 		r.Post("/api/admin/sources/{id}/run", s.handleRunSource)
+		r.Get("/api/admin/events", s.handleAdminEvents)
+		r.Patch("/api/admin/events/{id}", s.handleUpdateEvent)
 	})
 	return r
 }
@@ -551,4 +553,79 @@ func (s *Server) handleRunSource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, res)
+}
+
+// ---- Admin：活动编辑 ----
+
+// handleAdminEvents 列出所有状态的活动（包括隐藏 / 待审核），供后台编辑。
+func (s *Server) handleAdminEvents(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	f := EventFilter{
+		AllStatuses: true,
+		Query:       q.Get("q"),
+		Status:      strings.TrimSpace(q.Get("status")),
+	}
+	if f.Status != "" && !allowedEventStatuses[f.Status] {
+		writeError(w, http.StatusBadRequest, "invalid status")
+		return
+	}
+	if v := q.Get("source_id"); v != "" {
+		id, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || id <= 0 {
+			writeError(w, http.StatusBadRequest, "invalid source_id")
+			return
+		}
+		f.SourceID = id
+	}
+	var ok bool
+	if f.From, ok = parseDateParam(q.Get("from")); !ok {
+		writeError(w, http.StatusBadRequest, "invalid from")
+		return
+	}
+	if f.To, ok = parseDateParam(q.Get("to")); !ok {
+		writeError(w, http.StatusBadRequest, "invalid to")
+		return
+	}
+	if f.From != "" && f.To != "" && f.To < f.From {
+		writeError(w, http.StatusBadRequest, "to is before from")
+		return
+	}
+	f.Limit = defaultListLimit
+	if v, err := strconv.Atoi(q.Get("limit")); err == nil && v > 0 {
+		f.Limit = min(v, maxListLimit)
+	}
+	if v, err := strconv.Atoi(q.Get("offset")); err == nil && v > 0 {
+		f.Offset = v
+	}
+
+	events, total, err := s.store.ListEvents(r.Context(), f)
+	if err != nil {
+		s.serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"items": events, "total": total, "limit": f.Limit, "offset": f.Offset,
+	})
+}
+
+func (s *Server) handleUpdateEvent(w http.ResponseWriter, r *http.Request) {
+	id, ok := sourceID(w, r)
+	if !ok {
+		return
+	}
+	var patch EventPatch
+	if !decodeBody(w, r, &patch) {
+		return
+	}
+	e, err := s.store.UpdateEvent(r.Context(), id, patch)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		writeError(w, http.StatusNotFound, "event not found")
+	case errors.Is(err, ErrInvalidEvent):
+		writeError(w, http.StatusBadRequest, strings.TrimPrefix(err.Error(), ErrInvalidEvent.Error()+": "))
+	case err != nil:
+		s.serverError(w, err)
+	default:
+		writeJSON(w, http.StatusOK, e)
+	}
 }
