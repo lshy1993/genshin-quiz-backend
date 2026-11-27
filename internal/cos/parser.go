@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -250,6 +251,40 @@ func safeLink(raw string, base *url.URL) string {
 	return u.String()
 }
 
+var reURLDateRange = regexp.MustCompile(`(?:^|[-/])(\d{4})(\d{2})(\d{2})-(\d{2})(?:/|$)`)
+
+// extendEndFromURL 处理「卡片只写首日，链接里写了日期范围」的站点，
+// 例如 COSSAN 的 /events/...-20261212-13/。只有 URL 首日与解析出的开始日一致时才扩展。
+func extendEndFromURL(sc Schedule, link string) Schedule {
+	u, err := url.Parse(link)
+	if err != nil {
+		return sc
+	}
+	m := reURLDateRange.FindStringSubmatch(u.Path)
+	if m == nil {
+		return sc
+	}
+	year, _ := strconv.Atoi(m[1])
+	month, _ := strconv.Atoi(m[2])
+	day, _ := strconv.Atoi(m[3])
+	start, ok := civil(year, month, day)
+	if !ok || !start.Equal(sc.Start) {
+		return sc
+	}
+	endDay, _ := strconv.Atoi(m[4])
+	if endDay < 1 || endDay > 31 {
+		return sc
+	}
+	end := time.Date(year, time.Month(month), endDay, 0, 0, 0, 0, time.UTC)
+	if endDay < day {
+		end = time.Date(year, time.Month(month)+1, endDay, 0, 0, 0, 0, time.UTC)
+	}
+	if end.After(sc.End) {
+		sc.End = end
+	}
+	return sc
+}
+
 // ParseEvents 把抓取到的页面解析成活动列表；skipped 为被丢弃（缺标题或日期）的条目数。
 func ParseEvents(
 	doc *goquery.Document,
@@ -317,6 +352,7 @@ func ParseEvents(
 		}
 
 		for _, sc := range schedules {
+			sc = extendEndFromURL(sc, link)
 			key := fmt.Sprintf("%s|%s|%s", title, sc.Start.Format("2006-01-02"), venue)
 			if seen[key] {
 				continue

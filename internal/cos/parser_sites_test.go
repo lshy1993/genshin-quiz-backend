@@ -31,7 +31,7 @@ func TestParseCossanCards(t *testing.T) {
   <span class="news-ticker-date">2026.10.22 18:26</span>
   <span>12月12日(土)「COSSAN at テスト」開催決定！</span>
 </a>
-<a href="/events/test-20261212/" class="event-banner">
+<a href="/events/test-20261212-13/" class="event-banner">
   <p class="event-banner-title">COSSAN at テスト　2026年12/12(土)</p>
   <div class="event-banner-meta"><span>2026年12月12日 11:00</span></div>
 </a>
@@ -55,7 +55,10 @@ func TestParseCossanCards(t *testing.T) {
 	if e.Schedule.StartMin != 11*60 {
 		t.Errorf("start minutes = %d, want 660", e.Schedule.StartMin)
 	}
-	if e.SourceURL != "https://source.example/events/test-20261212/" {
+	if e.Schedule.End.Format("2006-01-02") != "2026-12-13" {
+		t.Errorf("end date = %s, want URL range end", e.Schedule.End)
+	}
+	if e.SourceURL != "https://source.example/events/test-20261212-13/" {
 		t.Errorf("link = %q", e.SourceURL)
 	}
 }
