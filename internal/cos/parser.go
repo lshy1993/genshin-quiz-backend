@@ -55,6 +55,17 @@ type ParserConfig struct {
 // 目前只有 default（启发式）。针对具体站点调好选择器后，可在此登记同名预设。
 var parserPresets = map[string]ParserConfig{
 	"default": {},
+	// COSSAN：首页活动卡片本身就是一个 <a class="event-banner">，
+	// 标题 / 日期都在卡片内，直接按选择器取即可。
+	"cossan": {
+		ItemSelector: "a.event-banner",
+		Title:        FieldSpec{Selector: ".event-banner-title"},
+		Date:         FieldSpec{Selector: ".event-banner-meta"},
+		Link:         FieldSpec{Attr: "href"},
+	},
+	// COCOFURI：日期只写在表头的月份里（列内只有「２８日」），
+	// 但每个活动链接的 URL 带 yyyymmdd，交给专用解析器按 URL 取日期。
+	"cocofuri": {},
 }
 
 func ParserTypes() []string {
@@ -246,6 +257,10 @@ func ParseEvents(
 	cfg ParserConfig,
 	now time.Time,
 ) (events []ParsedEvent, skipped int) {
+	if src.ParserType == "cocofuri" {
+		return parseCocofuriEvents(doc, base, src, now)
+	}
+
 	var items []*goquery.Selection
 	if cfg.ItemSelector != "" {
 		doc.Find(cfg.ItemSelector).Each(func(_ int, s *goquery.Selection) { items = append(items, s) })
